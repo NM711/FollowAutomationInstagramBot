@@ -1,0 +1,25 @@
+{
+  "name": "followinstagrambot",
+  "version": "1.0.0",
+  "description": "ULimo automation bot for followiong suggested accounts on instagram.",
+  "homepage": "https://github.com/ULimoDev/FollowInstagramBot",
+  "bugs": {
+    "url": "https://github.com/ULimoDev/FollowInstagramBot/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ULimoDev/FollowInstagramBot.git"
+  },
+  "author": "NM711",
+  "type": "module",
+  "main": "index.js",
+  "scripts": {
+    "build": "npx tsc",
+    "start": "npm run build && node --env-file=.env ./build/index.js"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.55.1",
+    "@types/node": "^24.5.2",
+    "typescript": "^5.9.2"
+  }
+}
