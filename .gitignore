@@ -1,6 +1,7 @@
 
 # Playwright
 .env
+package-lock.json
 node_modules/
 /test-results/
 /playwright-report/
