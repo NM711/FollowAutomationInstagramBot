@@ -105,21 +105,21 @@ class SuggestedFollowerAutomation {
       return true;
     };
 
-
-    let matchCount = 0;
+    // tmp set that holds the matching words.
+    const tmpSet = new Set();
 
     const tokens = data.split(" ");
 
     for (const token of tokens) {
 
       if (this.config.hotwords.words.has(token)) {
-        matchCount += 1;
+        tmpSet.add(token);
       };
     };
 
 
-    if (matchCount >= this.config.hotwords.minMatches) {
-      console.log(`(Info) Matched a total of "${matchCount}" hotwords!`);
+    if (tmpSet.size >= this.config.hotwords.minMatches) {
+      console.log(`(Info) Matched a total of "${tmpSet.size}" hotwords!`);
       return true;
     };
 
