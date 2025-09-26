@@ -6,7 +6,7 @@ async function main(): Promise<void> {
       user: process.env.INSTAGRAM_USER as string,
       password: process.env.INSTAGRAM_PASSWORD as string
     },
-    minFollowerAmount: 500,
+    minFollowerAmount: 10000,
   });
 
   await bot.execute();

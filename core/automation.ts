@@ -19,12 +19,6 @@ interface BotConfig {
   hotwords?: HotWords;
 };
 
-interface UserInfo {
-  username: string;
-  description: string;
-  followers: number;
-};
-
 /*
   Instagram automation, meant to perform the sole function of following suggest accounts.
 */
@@ -50,7 +44,7 @@ class SuggestedFollowerAutomation {
       // So unless proper credentials are provided this will not run, it will throw.
       const submitCredentialsBtn = page.locator(`button[type="submit"]`);
       await submitCredentialsBtn.click();
-      console.log("Login input fields filled, and sign in submission button clicked!");
+      console.log("(Info) Login input fields filled, and sign in submission button clicked!");
 
       // Wait for response from https://www.instagram.com/api/v1/web/accounts/login/ajax/
       // After that, check if authenthicated field = true
@@ -95,6 +89,42 @@ class SuggestedFollowerAutomation {
   }
 
 
+  /*
+    Takes a string, tokenizes it and compares against hotwords.
+    If a minimum amopunt of matches is met it will return true.
+    NOTE: If not hotword object is added to the config, this method will only return true.
+
+    @param data - String to tokenize
+    @return boolean
+  */
+
+  private searchHotWords(data: string): boolean {
+
+    if (!this.config.hotwords) {
+      console.log("(Warning) No hotwords config object found, not matching data string against anything!");
+      return true;
+    };
+
+
+    let matchCount = 0;
+
+    const tokens = data.split(" ");
+
+    for (const token of tokens) {
+
+      if (this.config.hotwords.words.has(token)) {
+        matchCount += 1;
+      };
+    };
+
+
+    if (matchCount >= this.config.hotwords.minMatches) {
+      console.log(`(Info) Matched a total of "${matchCount}" hotwords!`);
+      return true;
+    };
+
+    return false;
+  };
 
   /*
     Navigates to suggested followers route, and begins the execution of bio parsing/follow for suggested accounts.
@@ -155,20 +185,54 @@ class SuggestedFollowerAutomation {
         await altPage.goto(altPageUrl);
 
         // Parse bio and compare to hot words.
-        const followerCountStr = await altPage.locator("ul.x78zum5.x1q0g3np.xieb3on > li:nth-child(2) span > span").first().getAttribute("title");
+        const followersStr = await altPage.locator("ul.x78zum5.x1q0g3np.xieb3on > li:nth-child(2) span > span").first().getAttribute("title");
 
 
-        if (!followerCountStr) {
+        if (!followersStr) {
           console.error(`(Warning) Could not retrieve follower count for suggested account! Skipping...`);
           continue;
         }
 
-        const followers: number = parseInt(followerCountStr.replaceAll(",", ""));
+        const accountUsername: string = await altPage.locator("h2").first().innerText();
+        let accountDescription: string = "";
+        const accountFollowers: number = parseInt(followersStr.replaceAll(",", ""));
 
-        console.log("Followers: " + followers);
-        // const userInfo: UserInfo = {
-        //   description: 
-        // };
+        if (accountFollowers < this.config.minFollowerAmount) {
+          console.error(`(Warning) Suggested account "${accountUsername}", does not meet minimum follower requirement of "${this.config.minFollowerAmount}", has "${accountFollowers}"! Skipping...`);
+          continue;
+        };
+
+        console.log(`(Info) Parsing description of suggested account "${accountUsername}", with follower count of "${accountFollowers}"!`);
+
+        if (await altPage.locator('div[role="button"] > span').count() > 0) {
+          accountDescription = await altPage.locator('div[role="button"] > span').first().innerText();;
+          console.log("(Info) Description was found for suggested account!");
+        }
+
+
+        // Process hotwords, if hotwords object is not added to config it just returns true.
+
+        const isMatch = this.searchHotWords(accountDescription);
+
+
+        if (!isMatch) {
+          console.error(`(Warning) Suggested account did not meet minimum amount of hot words in its description! Skipping...`);
+          continue;
+        };
+
+
+        // Click follow
+        const followBtnLocator = altPage.locator("button").first();
+
+        if (await followBtnLocator.innerText() !== "Follow") {
+          console.error("(Warning) Could not find follow button! Skipping...");
+          continue;
+        };
+
+        console.log("(Info) Issuing click to follow suggested account...");
+        await followBtnLocator.click();
+
+        console.log("(Success) Suggested account has been followed!");
       };
 
 
