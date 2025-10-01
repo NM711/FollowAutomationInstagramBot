@@ -8,6 +8,12 @@ interface UserAgents {
 };
 
 class UserAgentRandomizer {
+  private agents: UserAgents | undefined;
+
+  constructor() {
+    this.agents = this.readFile("./data/agents.json");
+  }
+
   private readFile(path: string): UserAgents | undefined {
     try {
       const data = fs.readFileSync(path, { encoding: "utf-8" });
@@ -22,9 +28,8 @@ class UserAgentRandomizer {
 
   public randomize(): string {
     const fallback = "Mozilla/5.0 (Linux; U; Linux x86_64; en-US) AppleWebKit/602.17 (KHTML, like Gecko) Chrome/47.0.3477.178 Safari/536";
-    const agents = this.readFile("./data/agents.json");
 
-    if (!agents) {
+    if (!this.agents) {
       console.error(`(Warning) Could not retrieve user agent source, falling back to hardcoded agent`);
 
 
@@ -32,15 +37,15 @@ class UserAgentRandomizer {
     };
 
 
-    const randomIndex = Math.floor(Math.random() * agents.data.length);
+    const randomIndex = Math.floor(Math.random() * this.agents.data.length);
 
-    if (!agents.data[randomIndex]) {
+    if (!this.agents.data[randomIndex]) {
       console.error("(Error) Failed to randomize user agent, falling back to hardcoded agent!");
       return fallback;
     };
 
 
-    const agent = agents.data[randomIndex].useragent;
+    const agent = this.agents.data[randomIndex].useragent;
 
     console.log(`(Success) Selected agent "${agent}."`);
 
@@ -48,4 +53,5 @@ class UserAgentRandomizer {
   };
 };
 
-export default UserAgentRandomizer;
+const userAgentRandomizer = new UserAgentRandomizer();
+export default userAgentRandomizer;
