@@ -2,10 +2,12 @@ import userAgentRandomizer from "./uagent.js";
 import { chromium } from "@playwright/test";
 import type { Browser, Page } from "@playwright/test";
 import type { BotConfig } from "./types/bot.types.js";
+import { timeout } from "../util.js";
+
+// TODO: Implement reusable scheduling code. And have it take a callback where the main exec subroutine can go.
 
 class BaseInstagramBot<T extends BotConfig> {
   protected config: T
-
 
   constructor(config: T) {
     this.config = config;
@@ -76,6 +78,36 @@ class BaseInstagramBot<T extends BotConfig> {
     };
   };
 
+  protected async scheduler(label: string, cb: () => Promise<void>) {
+    console.log(`Initializing scheduler for "${label}" bot...`)
+    let totalRuns = 0;
+
+    const waitTime = this.config.scheduler.minutesBetweenRuns * 60 * 1000;
+
+    while (totalRuns < this.config.scheduler.maxRunsPerExecution) {
+      try {
+        await cb();
+        console.log(`(Info) Execution cycle complete for "${label}" bot...`);
+        totalRuns += 1;
+        if (totalRuns < this.config.scheduler.maxRunsPerExecution) {
+          console.log(`(Info) Max run amount met, waiting "${this.config.scheduler.minutesBetweenRuns} min/s"!`);
+          await timeout(waitTime);
+        };
+
+
+      } catch (error) {
+        console.error(`(Error) Something occurred when running "${label}" bot!`)
+
+        if (error instanceof Error) {
+          console.error(`(Error) ${error.message}`);
+          break;
+        };
+      };
+
+    };
+
+    console.log(`(Info) Completed a total of "${totalRuns}" out of "${this.config.scheduler.maxRunsPerExecution}" cycles!`);
+  };
 };
 
 

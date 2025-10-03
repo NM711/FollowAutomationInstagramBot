@@ -3,11 +3,113 @@
 
 ULimo automation bot meant to follow suggested instagram accounts based on certain parameters.
 
+## Running/Configuring
 
-### Running
+
+To configure you can clone the repository and modify the index.ts file
+
+### Base Configuration Types
+These are base configuration fields and types that will exist in both the follow and unfollow bot.
+
+```ts
+export interface Credentials {
+  // Instagram username, email, phone number
+  user: string;
+  // Instagram password
+  password: string;
+};
+
+export interface ExecutionConfig {
+  // Maximum amount of cycles of the core process that can be ran per "execute()"
+  maxRunsPerExecution: number;
+  // Time in minutes that needs to pass before running a process cycle again.
+  minutesBetweenRuns: number;
+};
+
+// Base config every automation bot should have.
+
+export interface BotConfig {
+  credentials: Credentials;
+  scheduler: ExecutionConfig;
+};
+ 
+```
+
+### Follow Bot
+
+#### Configuration Types
+Configuration fields and types that exist only specifically for the follow bot.
+```ts
+interface HotWords {
+  // The minimum amount of hotwords  needed to follow someone.
+  minMatches: number;
+  // The set of hot words e.g new Set(["cool", "rich", "lavish"]);
+  words: Set<string>
+};
+
+export interface FollowConfig extends BotConfig {
+  // Minimum amount of followers an account must have in order for it to be followed
+  minUserFollowerAmount: number;
+  // Sets the max amount of followers that can be followed in a single cycle. 
+  maxFollowsPerRun: number;
+  // Optional, if you wish to add hotwords
+  hotwords?: HotWords;
+  // Optional, precompilde usernames array. If set only the usernames in the array will be followed.
+  precompiledUsernames?: string[];
+};
+
+```
+#### Example in action
+
+```ts
+import FollowInstagramBot from "./src/core/follow.js";
+
+async function main(): Promise<void> {
+
+  /*
+    When "execute()" is called the bot will run 2 cycles of the core process, per completion the bot will wait 1 minute
+    before executing the cycle again.
+    The bot will follow only suggested users, with no hotwords configured, it will also only follow users with at least 3 followers.
+    Per main core process, the bot will only issue 2 follows before termination/restart.
+  */
+  
+  const bot = new FollowInstagramBot(
+    {
+      credentials: {
+        // Instagram username, email or phone number
+        user: "<your-username>"
+        // Instagram password
+        password: "<your-password>"
+      },
+      scheduler: {
+        // Set how many times the core process is meant to run when calling the "execute()" method
+        maxRunsPerExecution: 2,
+        // Sets how many minutes of wait time there is between core process cycles when the "execute()" method is called
+        minutesBetweenRuns: 1
+      },
+      // Minimuim amount of followers a person needs to have in order to be followed by the bot
+      minUserFollowerAmount: 3,
+      // Max amount of follows that can be issued per core process cycle
+      maxFollowsPerRun: 2,
+    });
+
+  await bot.execute();
+};
+
+main();
+ 
+```
+
+
+## Docker Setup
 
 ```sh
+  # Clone repository
+  git clone https://github.com/ULimoDev/FollowInstagramBot.git
+  # Change directories into the cloned repository
   cd FollowInstagramBot
+  # Build the docker image
   docker build -t followbot:1.0 .
+  # Run the docker build
   docker run followbot:1.0
 ```

@@ -212,45 +212,20 @@ class FollowInstagramBot extends BaseInstagramBot<FollowConfig> {
   };
 
   public async execute(): Promise<void> {
-    let totalRuns = 0;
+    await this.scheduler("follow", async () => {
+      const { browser, ctx, page, altPage } = await this.setup();
 
-    const waitTime = this.config.scheduler.minutesBetweenRuns * 60 * 1000;
-
-    while (totalRuns < this.config.scheduler.maxRunsPerExecution) {
-      try {
-        const { browser, ctx, page, altPage } = await this.setup();
-
-        if (!this.config.precompiledUsernames) {
-          await this.followSuggested(page, altPage);
-        } else {
-          await this.followPrecompiled(altPage, this.config.precompiledUsernames);
-        };
-
-        await page.close();
-        await altPage.close();
-        await ctx.close();
-        await browser.close();
-        console.log("(Info) Follow automation execution complete, terminating program...");
-        totalRuns += 1;
-
-
-        if (totalRuns < this.config.scheduler.maxRunsPerExecution) {
-          console.log(`(Info) Max run amount met, waiting "${this.config.scheduler.minutesBetweenRuns}"!`);
-          await timeout(waitTime);
-        };
-
-
-      } catch (error) {
-        console.error("(Error) Something occurred when running follow automation!")
-
-        if (error instanceof Error) {
-          console.error(`(Error) ${error.message}`);
-          break;
-        };
+      if (!this.config.precompiledUsernames) {
+        await this.followSuggested(page, altPage);
+      } else {
+        await this.followPrecompiled(altPage, this.config.precompiledUsernames);
       };
-    };
 
-    console.log(`(Info) Completed a total of "${totalRuns}" out of "${this.config.scheduler.maxRunsPerExecution}" cycles!`);
+      await page.close();
+      await altPage.close();
+      await ctx.close();
+      await browser.close();
+    });
   };
 };
 
