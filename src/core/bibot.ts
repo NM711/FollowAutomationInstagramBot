@@ -4,13 +4,30 @@ import type { Browser, Page } from "@playwright/test";
 import type { BotConfig } from "./types/bot.types.js";
 import { timeout } from "../util.js";
 
-// TODO: Implement reusable scheduling code. And have it take a callback where the main exec subroutine can go.
-
 class BaseInstagramBot<T extends BotConfig> {
   protected config: T
 
   constructor(config: T) {
     this.config = config;
+  };
+
+
+  /*
+    Navigates or reloads page if already on it.
+
+    @param page - Page to reload or to goto
+    @param targetUrl - URL we want to apply on the page
+    @param label - String that identifies some characteristic about the page e.g "suggested", "followers", "following", etc
+  */
+
+  protected async navigateOrReload(page: Page, targetUrl: string, label: string) {
+    if (page.url() !== targetUrl) {
+      await page.goto(targetUrl);
+      console.log(`(Info) Navigating to "${label}" page at "${targetUrl}"`);
+    } else {
+      console.log(`(Info) "${label}" page at "${targetUrl}" reloaded.`);
+      await page.reload();
+    }
   };
 
   /* 

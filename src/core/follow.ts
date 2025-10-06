@@ -1,5 +1,5 @@
 import BaseInstagramBot from "./bibot.js";
-import { MaxFollowsReached, UnsatisfieParamsError } from "./error/exceptions.js";
+import { MaxActionsReached, UnsatisfieParamsError } from "./error/exceptions.js";
 import { timeout } from "../util.js";
 import type { Page } from "@playwright/test";
 import type { FollowConfig } from "./types/follow.types.js";
@@ -62,7 +62,7 @@ class FollowInstagramBot extends BaseInstagramBot<FollowConfig> {
     if (this.followsIssued >= this.config.maxFollowsPerRun) {
       const tmpIssued = this.followsIssued;
       this.followsIssued = 0;
-      throw new MaxFollowsReached(tmpIssued, this.config.maxFollowsPerRun);
+      throw new MaxActionsReached("follows", tmpIssued, this.config.maxFollowsPerRun);
     };
 
     console.log(`(Info) Visiting suggested account at "${url}" in alt page!`);
@@ -131,7 +131,7 @@ class FollowInstagramBot extends BaseInstagramBot<FollowConfig> {
         const userUrl = `https://instagram.com/${username}`
         await this.followUser(altPage, userUrl);
       } catch (error) {
-        if (error instanceof MaxFollowsReached) {
+        if (error instanceof MaxActionsReached) {
           console.error(`(Warning) ${error.message}`);
           return;
         } else if (error instanceof Error) {
@@ -152,16 +152,7 @@ class FollowInstagramBot extends BaseInstagramBot<FollowConfig> {
   private async followSuggested(mainPage: Page, altPage: Page): Promise<void> {
     try {
 
-      const suggestFollowersUrl = "https://www.instagram.com/explore/people/";
-
-      if (mainPage.url() !== suggestFollowersUrl) {
-        await mainPage.goto(suggestFollowersUrl);
-        console.log(`(Info) Navigating to suggested followers page at "${suggestFollowersUrl}"`);
-      } else {
-        console.log(`(Info) Suggested followers page reloaded.`);
-        await mainPage.reload();
-      }
-
+      await this.navigateOrReload(mainPage, "https://www.instagram.com/explore/people/", "suggested");
       // First we collect every link in the suggested followers section. This is all under a <main> tag (makes it easier for me)
       // Then we search each person up, and determine whether we follow them or not
       // After that we simply refresh the suggested followers page and keep doing the same until no other link tags are collect
@@ -190,10 +181,9 @@ class FollowInstagramBot extends BaseInstagramBot<FollowConfig> {
             continue;
           };
 
-          const userUrl = `https://instagram.com${href}`;
-          await this.followUser(altPage, userUrl);
+          await this.followUser(altPage, `https://instagram.com${href}`);
         } catch (error) {
-          if (error instanceof MaxFollowsReached) {
+          if (error instanceof MaxActionsReached) {
             console.error(`(Warning) ${error.message}`);
             return;
           } if (error instanceof Error) {

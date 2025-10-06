@@ -4,8 +4,8 @@ export class UnsatisfieParamsError extends Error {
   }
 };
 
-export class MaxFollowsReached extends Error {
-  constructor(total: number, max: number) {
-    super(`Issued "${total}" out of a maximum of "${max}" follows!`);
+export class MaxActionsReached extends Error {
+  constructor(action: "follows" | "unfollows", total: number, max: number) {
+    super(`Issued "${total}" out of a maximum of "${max}" ${action}!`);
   }
 };

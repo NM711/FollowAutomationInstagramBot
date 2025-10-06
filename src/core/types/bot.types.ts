@@ -1,4 +1,5 @@
 export interface Credentials {
+  // MUST BE A USERNAME
   user: string;
   password: string;
 };

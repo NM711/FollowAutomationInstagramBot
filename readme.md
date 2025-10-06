@@ -76,8 +76,8 @@ async function main(): Promise<void> {
   const bot = new FollowInstagramBot(
     {
       credentials: {
-        // Instagram username, email or phone number
-        user: "<your-username>"
+        // Instagram username only! 
+        user: "<your-username>",
         // Instagram password
         password: "<your-password>"
       },
