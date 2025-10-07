@@ -1,4 +1,5 @@
 import BaseInstagramBot from "./bibot.js";
+import fs from "fs"
 import { timeout } from "../util.js";
 import { UnfollowMode, type UnfollowConfig } from "./types/unfollow.types.js";
 import type { Page } from "@playwright/test";
@@ -26,23 +27,51 @@ class UnfollowInstagramBot extends BaseInstagramBot<UnfollowConfig> {
     console.log(`(Info) Visiting account at "${url}" in alt page!`);
     await altPage.goto(url);
 
-    const unfollowBtn = altPage.locator("main button").first();
-    await unfollowBtn.click();
-    await timeout(2000);
+    const followingBtn = altPage.locator("main button").first();
+    await followingBtn.click();
+    await timeout(1000);
 
     const buttons = await altPage.locator('div[role="button"]').all();
 
 
-    const unfollowBtnFinal = buttons[buttons.length - 1];
+    const unfollowBtn = buttons[buttons.length - 1];
 
-    if (!unfollowBtnFinal) {
+    if (!unfollowBtn) {
       throw new Error("Could not find last element of div[role=button] array list!");
     };
 
 
     // Verify its actually unfollow tho
+    const btnInnerTxt = await unfollowBtn.innerText();
+    if (btnInnerTxt !== "Unfollow") {
+      throw new Error(`Aquired button is NOT that of Unfollow! InnerText = "${btnInnerTxt}"`);
+    }
 
-    await unfollowBtnFinal.click();
+    await unfollowBtn.click();
+    console.log("(Info) Unfollow issued!");
+
+    // Verify success by getting response from grapql endpoint
+
+    // TODO DO THE SAME FOR WHEN YOU FOLLOW SOMEONE, AS ITS MORE RELIABLE.
+    // TODO DO THE SAME FOR WHEN YOU FOLLOW SOMEONE, AS ITS MORE RELIABLE.
+    // TODO DO THE SAME FOR WHEN YOU FOLLOW SOMEONE, AS ITS MORE RELIABLE.
+    // !IMPORTANT! Multiple graphql calls on the page (which shouldnttt happen), could make this fail.
+
+    const response = await altPage.waitForResponse(
+      (resp) => {
+        if (!resp.url().includes('/graphql/query')) return false;
+
+        const postData = resp.request().postData();
+        // Check if this is the destroy_friendship mutation
+        return postData !== null && postData.includes('xdt_destroy_friendship');
+      },
+      { timeout: 15000 }
+    );
+    const body = await response.json();
+
+    if (body.status !== "ok") {
+      throw new Error("Failed to follow user, endpoint returned non ok status");
+    };
 
     this.unfollowsIssued += 1;
   };
@@ -55,14 +84,16 @@ class UnfollowInstagramBot extends BaseInstagramBot<UnfollowConfig> {
     try {
       await this.navigateOrReload(mainPage, `https://www.instagram.com/${this.config.credentials.user}/following/`, "following");
       await timeout(3000);
-      const followedAccountsAnchors = await mainPage.locator("main a:nth-child(1)").all();
-
+      const x = await mainPage.content();
+      console.log(x)
+      const followedAccountsAnchors = await mainPage.locator("main a.notranslate").all();
       for (const anchor of followedAccountsAnchors) {
         try {
+          await timeout(800);
           const href = await anchor.getAttribute("href");
           const username = await anchor.innerText();
 
-          if (this.config.list.has(username)) {
+          if (this.config.list && this.config.list.has(username)) {
             console.error(`(Warning) User "${username}" has been found in the exclude list! Skipping...`);
             continue;
           };
@@ -71,7 +102,7 @@ class UnfollowInstagramBot extends BaseInstagramBot<UnfollowConfig> {
             console.error(`(Warning) Extracted anchor from followed accounts list DOES NOT have an "href" attribute! Skipping...`);
             continue;
           };
-
+          console.log(`(Info) Travelling to user "${username}"`);
           await this.unfollowUser(altPage, `https://instagram.com${href}`);
         } catch (error) {
           if (error instanceof MaxActionsReached) {
@@ -97,8 +128,32 @@ class UnfollowInstagramBot extends BaseInstagramBot<UnfollowConfig> {
     Unfollows every user that appears on the config list
   */
 
-  private async unfollowInclude() {
+  private async unfollowInclude(page: Page) {
+    if (!this.config.list) {
+      console.error("(Error) Could not run unfollow include execution flow because no list with included usernames was provided!");
+      return;
+    };
 
+    try {
+      for (const username of this.config.list) {
+        try {
+          console.log(`(Info) Travelling to user "${username}"`);
+          await this.unfollowUser(page, `https://instagram.com/${username}`);
+        } catch (error) {
+          if (error instanceof MaxActionsReached) {
+            console.error(`(Warning) ${error.message}`);
+            return;
+          } else if (error instanceof Error) {
+            console.error(`(Warning) ${error.message}! Skipping...`)
+          };
+        };
+      };
+    } catch (error) {
+      console.error(`(Error) Something occurred within the unfollow include execution flow`);
+      if (error instanceof Error) {
+        console.error(`(Error) ${error.message}`);
+      };
+    };
   };
 
   public async execute(): Promise<void> {
@@ -106,17 +161,16 @@ class UnfollowInstagramBot extends BaseInstagramBot<UnfollowConfig> {
       const { browser, ctx, page, altPage } = await this.setup();
 
       if (this.config.mode === UnfollowMode.INCLUDE) {
-        await this.unfollowInclude();
+        await this.unfollowInclude(page);
       } else {
         await this.unfollowExclude(page, altPage);
       };
-
 
       await page.close();
       await altPage.close();
       await ctx.close();
       await browser.close();
-    })
+    });
   };
 };
 

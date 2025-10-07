@@ -12,5 +12,5 @@ export interface UnfollowConfig extends BotConfig {
   // If it is include, only those on the list will be unfollowed.
   mode: UnfollowMode;
   // List of users, whether they are excluded or included depend on the unfollow mode.
-  list: Set<string>;
+  list?: Set<string>;
 };

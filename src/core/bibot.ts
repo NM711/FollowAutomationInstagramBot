@@ -80,10 +80,25 @@ class BaseInstagramBot<T extends BotConfig> {
 
   protected async setup() {
     const browser: Browser = await chromium.launch({ headless: true });
-    const ctx = await browser.newContext({ userAgent: userAgentRandomizer.randomize() })
+    const ctx = await browser.newContext(
+      {
+        userAgent: userAgentRandomizer.randomize(),
+        viewport: { width: 1280, height: 720 },
+        locale: 'en-US',
+        timezoneId: 'America/New_York',
+        // CRITICAL: These make headless mode less detectable
+        hasTouch: false,
+        isMobile: false,
+        // Add extra headers
+        extraHTTPHeaders: {
+          'Accept-Language': 'en-US,en;q=0.9',
+          'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8',
+        }
+      }
+    )
+
     const page: Page = await ctx.newPage();
     const altPage: Page = await ctx.newPage();
-
     await page.goto("https://www.instagram.com");
     await this.login(page);
 
