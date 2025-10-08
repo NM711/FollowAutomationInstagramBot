@@ -5,7 +5,6 @@ interface HotWords {
   minMatches: number;
   words: Set<string>
 };
-
 export interface FollowConfig extends BotConfig {
   // Minimum amount of followers an account must have in order for it to be followed
   minUserFollowerAmount: number;

@@ -12,6 +12,10 @@ class BaseInstagramBot<T extends BotConfig> {
   };
 
 
+  protected random(min: number, max: number): number {
+    return Math.floor(Math.random() * (max - min + 1)) + min;
+  }
+
   /*
     Navigates or reloads page if already on it.
 
@@ -79,27 +83,44 @@ class BaseInstagramBot<T extends BotConfig> {
   };
 
   protected async setup() {
-    const browser: Browser = await chromium.launch({ headless: true });
-    const ctx = await browser.newContext(
-      {
-        userAgent: userAgentRandomizer.randomize(),
-        viewport: { width: 1280, height: 720 },
-        locale: 'en-US',
-        timezoneId: 'America/New_York',
-        // CRITICAL: These make headless mode less detectable
-        hasTouch: false,
-        isMobile: false,
-        // Add extra headers
-        extraHTTPHeaders: {
-          'Accept-Language': 'en-US,en;q=0.9',
-          'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8',
-        }
+    const browser: Browser = await chromium.launch({
+      headless: true,
+      args: [
+        '--disable-blink-features=AutomationControlled', // Hide automation
+        '--disable-dev-shm-usage',
+        '--no-sandbox',
+        '--disable-setuid-sandbox',
+        '--disable-web-security',
+        '--disable-features=IsolateOrigins,site-per-process',
+        '--lang=en-US,en',
+      ]
+    });
+    const ctx = await browser.newContext({
+      userAgent: userAgentRandomizer.randomize(),
+      viewport: { width: 1280, height: 720 },
+      locale: 'en-US',
+      timezoneId: 'America/Los_Angeles', // Match your actual timezone
+      deviceScaleFactor: 1,
+      hasTouch: false,
+      isMobile: false,
+
+      // More realistic browser properties
+      colorScheme: 'light',
+
+      extraHTTPHeaders: {
+        'Accept-Language': 'en-US,en;q=0.9',
+        'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8',
+        'Accept-Encoding': 'gzip, deflate, br',
+        'Cache-Control': 'max-age=0',
       }
-    )
+    });
 
     const page: Page = await ctx.newPage();
+
     const altPage: Page = await ctx.newPage();
-    await page.goto("https://www.instagram.com");
+    await page.goto("https://www.instagram.com", {
+      waitUntil: "networkidle"
+    });
     await this.login(page);
 
     return {

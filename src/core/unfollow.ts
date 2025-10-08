@@ -1,5 +1,4 @@
 import BaseInstagramBot from "./bibot.js";
-import fs from "fs"
 import { timeout } from "../util.js";
 import { UnfollowMode, type UnfollowConfig } from "./types/unfollow.types.js";
 import type { Page } from "@playwright/test";
@@ -24,12 +23,13 @@ class UnfollowInstagramBot extends BaseInstagramBot<UnfollowConfig> {
       this.unfollowsIssued = 0;
       throw new MaxActionsReached("unfollows", tmpIssued, this.config.maxUnfollowAmonut);
     };
+
     console.log(`(Info) Visiting account at "${url}" in alt page!`);
     await altPage.goto(url);
-
+    await timeout(this.random(1200, 3000));
     const followingBtn = altPage.locator("main button").first();
     await followingBtn.click();
-    await timeout(1000);
+    await timeout(this.random(1000, 4000));
 
     const buttons = await altPage.locator('div[role="button"]').all();
 
@@ -76,20 +76,46 @@ class UnfollowInstagramBot extends BaseInstagramBot<UnfollowConfig> {
     this.unfollowsIssued += 1;
   };
 
+  private async attempts(max: number, cb: () => Promise<void>) {
+    let attempts = 0;
+    while (attempts < max) {
+      try {
+        await cb();
+        return;
+      } catch (e) {
+        await cb();
+      } finally {
+        attempts += 1;
+      }
+    }
+
+    console.error("(Error) Failed attempts in attempt helpers callback!");
+  }
+
   /*
      Unfollows everyone except the users that appear in the config list.
    */
 
   private async unfollowExclude(mainPage: Page, altPage: Page) {
     try {
-      await this.navigateOrReload(mainPage, `https://www.instagram.com/${this.config.credentials.user}/following/`, "following");
-      await timeout(3000);
-      const x = await mainPage.content();
-      console.log(x)
-      const followedAccountsAnchors = await mainPage.locator("main a.notranslate").all();
-      for (const anchor of followedAccountsAnchors) {
+      await this.navigateOrReload(mainPage, `https://www.instagram.com/${this.config.credentials.user}`, "profile");
+      mainPage.on('console', msg => {
+        console.log(`PAGE CONSOLE [${msg.type()}]: ${msg.text()}`);
+      });
+
+      const followingBtn = mainPage.locator('a[href*="/following/"]').first();
+      await followingBtn.waitFor({ state: 'visible', timeout: 15000 });
+
+      await this.attempts(3, async () => {
+        await followingBtn.click({ force: true, delay: this.random(300, 2500) });
+        await mainPage.waitForURL(`https://www.instagram.com/${this.config.credentials.user}/following`)
+      });
+
+      const followingAnchorsList = await mainPage.locator('div[role="dialog"] a.notranslate').all();
+
+      for (const anchor of followingAnchorsList) {
         try {
-          await timeout(800);
+          await timeout(this.random(800, 4000));
           const href = await anchor.getAttribute("href");
           const username = await anchor.innerText();
 
