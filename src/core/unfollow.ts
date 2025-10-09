@@ -1,8 +1,8 @@
 import BaseInstagramBot from "./bibot.js";
-import { timeout } from "../util.js";
+import { timeout } from "../util/util.js";
 import { UnfollowMode, type UnfollowConfig } from "./types/unfollow.types.js";
-import type { Page } from "@playwright/test";
 import { MaxActionsReached } from "./error/exceptions.js";
+import type { Page } from "@playwright/test";
 
 /*
   Will consider coupling into the follow class later on if the logic is similar. But in order to avoid messes with abstraction

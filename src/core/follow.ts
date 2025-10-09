@@ -1,6 +1,6 @@
 import BaseInstagramBot from "./bibot.js";
 import { MaxActionsReached, UnsatisfieParamsError } from "./error/exceptions.js";
-import { timeout } from "../util.js";
+import { timeout } from "../util/util.js";
 import type { Page } from "@playwright/test";
 import type { FollowConfig } from "./types/follow.types.js";
 
@@ -127,7 +127,7 @@ class FollowInstagramBot extends BaseInstagramBot<FollowConfig> {
   private async followPrecompiled(altPage: Page, usernames: string[]) {
     for (const username of usernames) {
       try {
-        await timeout(800);
+        await timeout(this.random(800, 3000));
         const userUrl = `https://instagram.com/${username}`
         await this.followUser(altPage, userUrl);
       } catch (error) {
@@ -160,7 +160,7 @@ class FollowInstagramBot extends BaseInstagramBot<FollowConfig> {
 
 
       // ### 
-      await timeout(3000);
+      await timeout(this.random(2500, 5000));
       // Now collect all the anchors under main
       const anchors = await mainPage.locator("main a:nth-child(2)").all();
       if (anchors.length <= 0) {
@@ -171,7 +171,7 @@ class FollowInstagramBot extends BaseInstagramBot<FollowConfig> {
       for (const anchor of anchors) {
         try {
           // Add a timeout so its less blatant that im a bot.
-          await timeout(800);
+          await timeout(this.random(800, 3000));
 
           const href = await anchor.getAttribute("href");
 

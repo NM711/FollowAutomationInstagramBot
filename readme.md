@@ -108,8 +108,10 @@ main();
   git clone https://github.com/ULimoDev/FollowInstagramBot.git
   # Change directories into the cloned repository
   cd FollowInstagramBot
+  # Create docker volume (This is where cookies and what not will be stored)
+  docker volume create followbot_data
   # Build the docker image
   docker build -t followbot:1.0 .
   # Run the docker build
-  docker run followbot:1.0
+  docker run -v followbot_data:/usr/src/app/data followbot:1.0
 ```

@@ -1,8 +1,9 @@
-import userAgentRandomizer from "./uagent.js";
+import fs from "node:fs";
 import { chromium } from "@playwright/test";
-import type { Browser, Page } from "@playwright/test";
+import { timeout } from "../util/util.js";
+import { AuthError } from "./error/exceptions.js";
+import type { Browser, BrowserContext, Page } from "@playwright/test";
 import type { BotConfig } from "./types/bot.types.js";
-import { timeout } from "../util.js";
 
 class BaseInstagramBot<T extends BotConfig> {
   protected config: T
@@ -27,6 +28,8 @@ class BaseInstagramBot<T extends BotConfig> {
   protected async navigateOrReload(page: Page, targetUrl: string, label: string) {
     if (page.url() !== targetUrl) {
       await page.goto(targetUrl);
+      await timeout(this.random(1000, 3000));
+
       console.log(`(Info) Navigating to "${label}" page at "${targetUrl}"`);
     } else {
       console.log(`(Info) "${label}" page at "${targetUrl}" reloaded.`);
@@ -38,8 +41,10 @@ class BaseInstagramBot<T extends BotConfig> {
     Logs into instagram with provided credentials.
   */
 
-  protected async login(page: Page): Promise<void> {
+  private async login(page: Page): Promise<void> {
     try {
+      await this.navigateOrReload(page, "https://www.instagram.com", "auth");
+      await timeout(this.random(1000, 3000));
       const userInput = page.locator(`input[name="username"]`);
       const passwordInput = page.locator(`input[name="password"]`);
       await userInput.fill(this.config.credentials.user);
@@ -71,63 +76,181 @@ class BaseInstagramBot<T extends BotConfig> {
       };
 
       console.log("(Success) Signed into account!");
+
     } catch (error) {
-      console.error(`(Error) Failed to sign into instagram account! Terminating as no other action can follow...`);
       if (error instanceof Error) {
         console.error(`(Error) ${error.message}`);
       };
 
-      // If login fails, there is literally nothing we can do, so we trigger a system exit.
-      process.exit(1);
+      throw new AuthError(this.config.credentials.user);
     };
   };
 
   protected async setup() {
-    const browser: Browser = await chromium.launch({
-      headless: true,
-      args: [
-        '--disable-blink-features=AutomationControlled', // Hide automation
-        '--disable-dev-shm-usage',
-        '--no-sandbox',
-        '--disable-setuid-sandbox',
-        '--disable-web-security',
-        '--disable-features=IsolateOrigins,site-per-process',
-        '--lang=en-US,en',
-      ]
-    });
-    const ctx = await browser.newContext({
-      userAgent: userAgentRandomizer.randomize(),
-      viewport: { width: 1280, height: 720 },
-      locale: 'en-US',
-      timezoneId: 'America/Los_Angeles', // Match your actual timezone
-      deviceScaleFactor: 1,
-      hasTouch: false,
-      isMobile: false,
+    // NOTE consider moving browser and ctx at the top level, so we can come up with some useful helpers.
 
-      // More realistic browser properties
-      colorScheme: 'light',
+    let browser: Browser | null = null;
+    let ctx: BrowserContext | null = null;
 
-      extraHTTPHeaders: {
-        'Accept-Language': 'en-US,en;q=0.9',
-        'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8',
-        'Accept-Encoding': 'gzip, deflate, br',
-        'Cache-Control': 'max-age=0',
+    try {
+      browser = await chromium.launch({
+        headless: true,
+        args: [
+          '--no-sandbox',
+          '--disable-setuid-sandbox',
+          '--disable-dev-shm-usage',
+          '--disable-accelerated-2d-canvas',
+          '--no-first-run',
+          '--no-zygote',
+          '--disable-gpu',
+          '--disable-background-timer-throttling',
+          '--disable-backgrounding-occluded-windows',
+          '--disable-renderer-backgrounding',
+          '--disable-features=TranslateUI',
+          '--disable-ipc-flooding-protection',
+          '--disable-web-security',
+          '--disable-features=VizDisplayCompositor',
+          '--user-agent=Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'
+        ]
+      });
+
+      ctx = await browser.newContext({
+        userAgent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+        viewport: { width: 1280, height: 720 },
+        locale: 'en-US',
+        timezoneId: 'America/Los_Angeles', // Match your actual timezone
+        // More realistic browser properties
+        colorScheme: 'light',
+        permissions: ['geolocation'],
+        extraHTTPHeaders: {
+          'Accept-Language': 'en-US,en;q=0.9',
+          'Accept-Encoding': 'gzip, deflate, br',
+          'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8',
+          'DNT': '1',
+          'Connection': 'keep-alive'
+        }
+      });
+      // Add stealth scripts
+      await ctx.addInitScript(`
+        Object.defineProperty(navigator, 'webdriver', {
+          get: () => undefined,
+        });
+        
+        Object.defineProperty(navigator, 'plugins', {
+          get: () => [1, 2, 3, 4, 5],
+        });
+        
+        Object.defineProperty(navigator, 'languages', {
+          get: () => ['en-US', 'en'],
+        });
+        
+        const originalQuery = window.navigator.permissions.query;
+        window.navigator.permissions.query = (parameters) => (
+          parameters.name === 'notifications' ?
+            Promise.resolve({ state: 'default' }) :
+            originalQuery(parameters)
+        );
+        
+        Object.defineProperty(window, 'chrome', {
+          writable: true,
+          enumerable: true,
+          configurable: false,
+          value: {
+            runtime: {}
+          }
+        });
+        
+        const getParameter = WebGLRenderingContext.getParameter;
+        WebGLRenderingContext.prototype.getParameter = function(parameter) {
+          if (parameter === 37445) {
+            return 'Intel Inc.';
+          }
+          if (parameter === 37446) {
+            return 'Intel Iris OpenGL Engine';
+          }
+          return getParameter(parameter);
+      };
+    `);
+
+      // Block unnecessary requests to improve performance and reduce detection
+      await ctx.route('**/*', (route) => {
+        const url = route.request().url();
+        const resourceType = route.request().resourceType();
+
+        if (resourceType === 'image' && (
+          url.includes('ads') ||
+          url.includes('analytics') ||
+          url.includes('tracking') ||
+          url.includes('doubleclick') ||
+          url.includes('googletagmanager')
+        )) {
+          route.abort();
+        } else {
+          route.continue();
+        }
+      });
+
+      // Try to load existing cookies
+      if (this.cookieFileExists()) {
+        console.log("(Info) Cookie file found, attempting to load...");
+        await this.loadCookies(ctx);
+        // NOTE: ctx now has the cookies loaded into it
+      } else {
+        console.error("(Warning) Cookie file not found!");
+      };
+
+
+
+      // Create main page for validation/login
+      let page: Page = await ctx.newPage();
+
+      // Validate cookies or login if needed
+      let isAuthenticated = false;
+      if (this.cookieFileExists()) {
+        isAuthenticated = await this.areCookiesValid(page);
+        if (isAuthenticated) {
+          console.log("(Info) Existing cookies are valid, skipping login");
+        }
       }
-    });
 
-    const page: Page = await ctx.newPage();
+      // Login if no valid cookies exist
+      if (!isAuthenticated) {
+        console.log("(Info) Performing fresh login...");
+        await this.login(page);
+        await this.saveCookies(ctx);
+      }
 
-    const altPage: Page = await ctx.newPage();
-    await page.goto("https://www.instagram.com", {
-      waitUntil: "networkidle"
-    });
-    await this.login(page);
+      // Close the validation/login page
+      await page.close();
 
-    return {
-      browser,
-      ctx,
-      page,
-      altPage
+      // Create fresh main page for actual work
+      page = await ctx.newPage();
+
+      // Create additional page from the authenticated context
+      const altPage: Page = await ctx.newPage();
+      console.log("(Info) Browser successfully setup and initialized!");
+      return {
+        browser,
+        ctx,
+        page,
+        altPage
+      };
+    } catch (error) {
+      // If errors are being triggered here, they are most definitely critical and worthy of an exit.
+      if (error instanceof Error) {
+        console.error("(Error) Failed to initialize and setup browser!")
+        console.error(`(Error) ${error.message}`);
+      };
+
+
+      console.error("Cleaning browser context and browser before exitting!");
+      if (ctx) {
+        await ctx.close();
+      }
+      if (browser) {
+        await browser.close();
+      };
+      process.exit(1);
     };
   };
 
@@ -161,6 +284,59 @@ class BaseInstagramBot<T extends BotConfig> {
 
     console.log(`(Info) Completed a total of "${totalRuns}" out of "${this.config.scheduler.maxRunsPerExecution}" cycles!`);
   };
+
+  private async saveCookies(ctx: BrowserContext): Promise<void> {
+    try {
+      // Create data directory if it doesn't exist
+      if (!fs.existsSync('./data')) {
+        fs.mkdirSync('./data', { recursive: true });
+      }
+
+      const cookies = await ctx.cookies();
+      fs.writeFileSync('./data/cookies.json', JSON.stringify(cookies, null, 2));
+      console.log('(Info) Cookies saved to ./data/cookies.json');
+    } catch (error) {
+      console.error("(Error) Failed to save cookies!");
+    }
+  }
+
+  private async loadCookies(ctx: BrowserContext): Promise<void> {
+    try {
+      const cookiesData = fs.readFileSync('./data/cookies.json', 'utf-8');
+      const cookies = JSON.parse(cookiesData);
+      await ctx.addCookies(cookies);
+      console.log('(Info) Cookies loaded from ./data/cookies.json');
+    } catch (error) {
+      console.log('(Warning) No cookies file found or invalid cookies');
+    }
+  }
+
+  private cookieFileExists(): boolean {
+    try {
+      return fs.existsSync('./data/cookies.json');
+    } catch (error) {
+      return false;
+    }
+  };
+
+  private async areCookiesValid(page: Page): Promise<boolean> {
+    try {
+      await page.goto("https://www.instagram.com");
+      await timeout(this.random(1000, 2000));
+      // Check if we're authenticated by looking for the home feed or checking for specific Instagram elements
+      // explore link only appears when logged in
+      await page.locator('a[href="/explore/"]').isVisible({ timeout: 5000 });
+      console.log("(Info) Cookies are valid, user is authenticated!");
+      return true;
+    } catch (error) {
+      console.log("(Warning) Failed to validate cookies!");
+
+      if (error instanceof Error) {
+        console.error(`(Error) ${error.message}`);
+      };
+      return false;
+    }
+  }
 };
 
 
