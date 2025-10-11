@@ -113,7 +113,7 @@ class FollowInstagramBot extends BaseInstagramBot<FollowConfig> {
 
     console.log("(Info) Issuing click to follow suggested account...");
     await followBtnLocator.click();
-    console.log("(Success) Suggested account has been followed!");
+    console.log("(Info) Suggested account has been followed!");
     this.followsIssued += 1;
   };
 
@@ -184,8 +184,7 @@ class FollowInstagramBot extends BaseInstagramBot<FollowConfig> {
           await this.followUser(altPage, `https://instagram.com${href}`);
         } catch (error) {
           if (error instanceof MaxActionsReached) {
-            console.error(`(Warning) ${error.message}`);
-            return;
+            throw error;
           } if (error instanceof Error) {
             console.error(`(Warning) ${error.message}! Skipping...`)
           };
@@ -195,9 +194,14 @@ class FollowInstagramBot extends BaseInstagramBot<FollowConfig> {
       await this.followSuggested(mainPage, altPage);
     } catch (error) {
       console.error("(Error) Something occurred during suggested follower execution flow!");
-      if (error instanceof Error) {
-        console.error(`(Error) ${error.message}`)
-      }
+      if (error instanceof MaxActionsReached) {
+        console.error(`(Warning) ${error.message}`);
+        console.error("(Warning) Preparing to terminate!");
+        return;
+      } else if (error instanceof Error) {
+        console.error(`(Error) Something occurred within the unfollow exclude execution flow`);
+        console.error(`(Error) ${error.message}`);
+      };
     };
   };
 

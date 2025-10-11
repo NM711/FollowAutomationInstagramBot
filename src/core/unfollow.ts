@@ -29,7 +29,7 @@ class UnfollowInstagramBot extends BaseInstagramBot<UnfollowConfig> {
     await timeout(this.random(1200, 3000));
     const followingBtn = altPage.locator("main button").first();
     await followingBtn.click();
-    await timeout(this.random(1000, 4000));
+    await timeout(this.random(3000, 6000));
 
     const buttons = await altPage.locator('div[role="button"]').all();
 
@@ -40,57 +40,45 @@ class UnfollowInstagramBot extends BaseInstagramBot<UnfollowConfig> {
       throw new Error("Could not find last element of div[role=button] array list!");
     };
 
-
-    // Verify its actually unfollow tho
+    // Verify button is that of unfollow
     const btnInnerTxt = await unfollowBtn.innerText();
     if (btnInnerTxt !== "Unfollow") {
       throw new Error(`Aquired button is NOT that of Unfollow! InnerText = "${btnInnerTxt}"`);
     }
 
-    await unfollowBtn.click();
+
+    // Verify success by awaiting response from endpoint
+
+    // TODO DO THE SAME FOR WHEN YOU FOLLOW SOMEONE, AS ITS MORE RELIABLE.
+    // TODO DO THE SAME FOR WHEN YOU FOLLOW SOMEONE, AS ITS MORE RELIABLE.
+    // TODO DO THE SAME FOR WHEN YOU FOLLOW SOMEONE, AS ITS MORE RELIABLE.
+
+    const [response] = await Promise.all([
+      altPage.waitForResponse(
+        async (resp) => {
+          if (!resp.url().includes('/graphql/query')) return false;
+
+          // Check the RESPONSE body, not the request body
+          try {
+            const body = await resp.json();
+            return body?.data?.xdt_destroy_friendship !== undefined;
+          } catch {
+            return false;
+          }
+        },
+        { timeout: 25000 }
+      ),
+      unfollowBtn.click()
+    ]);
+
     console.log("(Info) Unfollow issued!");
-
-    // Verify success by getting response from grapql endpoint
-
-    // TODO DO THE SAME FOR WHEN YOU FOLLOW SOMEONE, AS ITS MORE RELIABLE.
-    // TODO DO THE SAME FOR WHEN YOU FOLLOW SOMEONE, AS ITS MORE RELIABLE.
-    // TODO DO THE SAME FOR WHEN YOU FOLLOW SOMEONE, AS ITS MORE RELIABLE.
-    // !IMPORTANT! Multiple graphql calls on the page (which shouldnttt happen), could make this fail.
-
-    const response = await altPage.waitForResponse(
-      (resp) => {
-        if (!resp.url().includes('/graphql/query')) return false;
-
-        const postData = resp.request().postData();
-        // Check if this is the destroy_friendship mutation
-        return postData !== null && postData.includes('xdt_destroy_friendship');
-      },
-      { timeout: 15000 }
-    );
     const body = await response.json();
-
     if (body.status !== "ok") {
-      throw new Error("Failed to follow user, endpoint returned non ok status");
-    };
-
-    this.unfollowsIssued += 1;
-  };
-
-  private async attempts(max: number, cb: () => Promise<void>) {
-    let attempts = 0;
-    while (attempts < max) {
-      try {
-        await cb();
-        return;
-      } catch (e) {
-        await cb();
-      } finally {
-        attempts += 1;
-      }
+      throw new Error("Failed to unfollow user, endpoint returned non ok status");
     }
-
-    console.error("(Error) Failed attempts in attempt helpers callback!");
-  }
+    this.unfollowsIssued += 1;
+    await timeout(this.random(800, 2000));
+  };
 
   /*
      Unfollows everyone except the users that appear in the config list.
@@ -99,20 +87,15 @@ class UnfollowInstagramBot extends BaseInstagramBot<UnfollowConfig> {
   private async unfollowExclude(mainPage: Page, altPage: Page) {
     try {
       await this.navigateOrReload(mainPage, `https://www.instagram.com/${this.config.credentials.user}`, "profile");
-      mainPage.on('console', msg => {
-        console.log(`PAGE CONSOLE [${msg.type()}]: ${msg.text()}`);
-      });
 
       const followingBtn = mainPage.locator('a[href*="/following/"]').first();
       await followingBtn.waitFor({ state: 'visible', timeout: 15000 });
-
-      await this.attempts(3, async () => {
-        await followingBtn.click({ force: true, delay: this.random(300, 2500) });
-        await mainPage.waitForURL(`https://www.instagram.com/${this.config.credentials.user}/following`)
-      });
-
+      await followingBtn.click({ force: true, delay: this.random(1000, 2500) });
+      await mainPage.waitForURL(`https://www.instagram.com/${this.config.credentials.user}/following/`);
+      console.log(`(Info) Following link clicked! Current URL "${mainPage.url()}"`);
+      await timeout(this.random(1000, 3000));
       const followingAnchorsList = await mainPage.locator('div[role="dialog"] a.notranslate').all();
-
+      console.log(`(Info) Number of fetched user anchors "${followingAnchorsList.length}"`);
       for (const anchor of followingAnchorsList) {
         try {
           await timeout(this.random(800, 4000));
@@ -132,19 +115,32 @@ class UnfollowInstagramBot extends BaseInstagramBot<UnfollowConfig> {
           await this.unfollowUser(altPage, `https://instagram.com${href}`);
         } catch (error) {
           if (error instanceof MaxActionsReached) {
-            console.error(`(Warning) ${error.message}`);
-            return;
+            throw error;
           } else if (error instanceof Error) {
             console.error(`(Warning) ${error.message}! Skipping...`)
           };
         };
       };
 
+      // Press the button to close the model, and close main page.
+      await timeout(this.random(1000, 2000));
+      const modalCloseBtn = mainPage.locator('div[role="dialog"] button:has(svg)').first();
+      await modalCloseBtn.click();
+      // When close it redirects you to your profile.
+      await mainPage.waitForURL(`https://www.instagram.com/${this.config.credentials.user}/`);
+      console.log(`(Info) Successfully closed model! Current URL "${mainPage.url()}"`);
+
+      // Run again recursively until cap of issued unfollows is met.
       await this.unfollowExclude(mainPage, altPage);
 
     } catch (error) {
-      console.error(`(Error) Something occurred within the unfollow exclude execution flow`);
-      if (error instanceof Error) {
+      if (error instanceof MaxActionsReached) {
+        console.error(`(Warning) ${error.message}`);
+        console.error("(Warning) Preparing to terminate!");
+        return;
+      } else if (error instanceof Error) {
+        console.error(`(Error) Something occurred within the unfollow exclude execution flow`);
+
         console.error(`(Error) ${error.message}`);
       };
     };

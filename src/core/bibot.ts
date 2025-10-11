@@ -44,22 +44,27 @@ class BaseInstagramBot<T extends BotConfig> {
   private async login(page: Page): Promise<void> {
     try {
       await this.navigateOrReload(page, "https://www.instagram.com", "auth");
-      await timeout(this.random(1000, 3000));
+      await timeout(this.random(3000, 6000));
       const userInput = page.locator(`input[name="username"]`);
       const passwordInput = page.locator(`input[name="password"]`);
+      await userInput.waitFor({ state: "visible" });
+      await passwordInput.waitFor({ state: "visible" });
+
       await userInput.fill(this.config.credentials.user);
       await passwordInput.fill(this.config.credentials.password);
 
       // Something very important to note here is that the button will always be disabled unless the validation of each input above is met.
       // So unless proper credentials are provided this will not run, it will throw.
       const submitCredentialsBtn = page.locator(`button[type="submit"]`);
-      await submitCredentialsBtn.click();
-      console.log("(Info) Login input fields filled, and sign in submission button clicked!");
 
-      // Wait for response from https://www.instagram.com/api/v1/web/accounts/login/ajax/
+      // Monitor response from https://www.instagram.com/api/v1/web/accounts/login/ajax/ .
       // After that, check if authenthicated field = true
+      const [response] = await Promise.all([
+        page.waitForResponse("https://www.instagram.com/api/v1/web/accounts/login/ajax/", { timeout: 25000 }),
+        submitCredentialsBtn.click()
+      ])
 
-      const response = await page.waitForResponse("https://www.instagram.com/api/v1/web/accounts/login/ajax/", { timeout: 15000 });
+      console.log("(Info) Login input fields filled, and sign in submission button clicked!");
 
       const body = await response.json();
 
@@ -190,41 +195,27 @@ class BaseInstagramBot<T extends BotConfig> {
         }
       });
 
-      // Try to load existing cookies
-      if (this.cookieFileExists()) {
-        console.log("(Info) Cookie file found, attempting to load...");
-        await this.loadCookies(ctx);
-        // NOTE: ctx now has the cookies loaded into it
-      } else {
-        console.error("(Warning) Cookie file not found!");
-      };
-
-
+      console.log("(Info) Attempting to load cookies...");
+      const isLoaded = await this.loadCookies(ctx);
 
       // Create main page for validation/login
       let page: Page = await ctx.newPage();
 
-      // Validate cookies or login if needed
-      let isAuthenticated = false;
-      if (this.cookieFileExists()) {
-        isAuthenticated = await this.areCookiesValid(page);
-        if (isAuthenticated) {
-          console.log("(Info) Existing cookies are valid, skipping login");
-        }
-      }
-
-      // Login if no valid cookies exist
-      if (!isAuthenticated) {
+      if (!isLoaded) {
         console.log("(Info) Performing fresh login...");
         await this.login(page);
         await this.saveCookies(ctx);
+
+
+        // Close the validation/login page
+        await page.close();
+
+        // Create fresh main page for actual work
+        page = await ctx.newPage();
+      } else {
+        await this.validateCookiesInApp(page)
       }
 
-      // Close the validation/login page
-      await page.close();
-
-      // Create fresh main page for actual work
-      page = await ctx.newPage();
 
       // Create additional page from the authenticated context
       const altPage: Page = await ctx.newPage();
@@ -294,32 +285,48 @@ class BaseInstagramBot<T extends BotConfig> {
 
       const cookies = await ctx.cookies();
       fs.writeFileSync('./data/cookies.json', JSON.stringify(cookies, null, 2));
+      // Store this in the volume, bc if we switch credentials we need to be able to tell who the last user was.
+      // Because their cookie might still exist in volume, so we need to know when to remove it.
+      fs.writeFileSync("./data/lastLoggedUser.txt", this.config.credentials.user);
       console.log('(Info) Cookies saved to ./data/cookies.json');
+      console.log('(Info) Username of account who these cookies pertain to saved to ./data/lastLoggedUser.txt!');
     } catch (error) {
       console.error("(Error) Failed to save cookies!");
     }
   }
 
-  private async loadCookies(ctx: BrowserContext): Promise<void> {
+
+
+  // Loads cookies into context, returns a loaded flag. But this is just one step of the validation process.
+
+  private async loadCookies(ctx: BrowserContext): Promise<boolean> {
     try {
+      // First validate past users.
+
+      if (!fs.existsSync("./data/lastLoggedUser.txt")) {
+        console.error("(Warning) No lastLoggedUser.txt file found. Cannot validate cookies!");
+        return false;
+      };
+
+      const lastUser = fs.readFileSync("./data/lastLoggedUser.txt", "utf-8");
+      if (lastUser !== this.config.credentials.user) {
+        console.log(`(Warning) Cookie belongs to different user: ${lastUser} vs ${this.config.credentials.user}`);
+        return false;
+      };
+
       const cookiesData = fs.readFileSync('./data/cookies.json', 'utf-8');
       const cookies = JSON.parse(cookiesData);
       await ctx.addCookies(cookies);
       console.log('(Info) Cookies loaded from ./data/cookies.json');
+      return true;
     } catch (error) {
       console.log('(Warning) No cookies file found or invalid cookies');
+
+      return false;
     }
   }
 
-  private cookieFileExists(): boolean {
-    try {
-      return fs.existsSync('./data/cookies.json');
-    } catch (error) {
-      return false;
-    }
-  };
-
-  private async areCookiesValid(page: Page): Promise<boolean> {
+  private async validateCookiesInApp(page: Page): Promise<boolean> {
     try {
       await page.goto("https://www.instagram.com");
       await timeout(this.random(1000, 2000));
