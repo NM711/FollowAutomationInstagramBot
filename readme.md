@@ -100,7 +100,62 @@ main();
  
 ```
 
+### Unfollow Bot
 
+#### Configuration Types
+Configuration fields and types that exist only specifically for the unfollow bot.
+
+```ts
+export enum UnfollowMode {
+  EXCLUDE,
+  INCLUDE
+};
+
+export interface UnfollowConfig extends BotConfig {
+  // Max amount of accounts that can be unfollowed per execution.
+  maxUnfollowAmonut: number;
+  // Selects whether the list should be set to exclude users in it, or include users.
+  // If on exclude mode, the bot will remove anyone that is not on the list.
+  mode: UnfollowMode;
+  // List of users, whether they are excluded or included depend on the unfollow mode.
+  list?: Set<string>;
+};
+
+```
+
+#### Example in action
+
+```ts
+import FollowInstagramBot from "./src/core/follow.js";
+
+async function main(): Promise<void> {
+  const bot = new UnfollowInstagramBot(
+    {
+      credentials: {
+        // Instagram username only! 
+        user: "<your-username>",
+        // Instagram password
+        password: "<your-password>"
+      },
+      scheduler: {
+        // Set how many times the core process is meant to run when calling the "execute()" method
+        maxRunsPerExecution: 2,
+        // Sets how many minutes of wait time there is between core process cycles when the "execute()" method is called
+        minutesBetweenRuns: 1
+      },
+      // Sets the maximum amount of unfollows per process
+      maxUnfollowAmonut: 2,
+      // Sets the mode to determine what the list should do, in this case there is no list but we should still
+      // Set to exclude.
+      mode: UnfollowMode.EXCLUDE,
+    });
+
+  await bot.execute();
+};
+
+main();
+ 
+```
 ## Docker Setup
 
 ```sh
