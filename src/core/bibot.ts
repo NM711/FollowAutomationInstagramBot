@@ -66,10 +66,22 @@ class BaseInstagramBot<T extends BotConfig> {
 
       console.log("(Info) Login input fields filled, and sign in submission button clicked!");
 
-      const body = await response.json();
+      var body = await response.json();
 
+      function sleep(ms: number): Promise<void> {
+        return new Promise(resolve => setTimeout(resolve, ms));
+      }
 
-      if (!("authenticated" in body)) {
+      if (body.message === 'checkpoint_required') {
+        console.log(
+          "Please change browser setting \"headless\" to \"false\" in bibot.ts and login again to pass checkpoint"
+        )
+        console.log("Please stop script and try again after loggin in")
+        await sleep(1000 * 60 * 10);
+        throw new Error("Verification time out")
+      }
+      else if (!("authenticated" in body)) {
+        console.log(body)
         throw new Error(`When attempting to log in, unexpected response from endpoint followed! Expected "authenticated" field, but none was returned!`);
       };
 
