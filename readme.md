@@ -5,8 +5,9 @@ ULimo automation bot meant to follow suggested instagram accounts based on certa
 
 ## Running/Configuring
 
-
-To configure you can clone the repository and modify the index.ts file
+#### Setup
+1) Create a .env file like the example and fill in the desired username and password
+2) Configure index.ts file in the top level folder
 
 ### Base Configuration Types
 These are base configuration fields and types that will exist in both the follow and unfollow bot.
