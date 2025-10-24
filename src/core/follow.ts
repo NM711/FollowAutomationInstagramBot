@@ -70,7 +70,9 @@ class FollowInstagramBot extends BaseInstagramBot<FollowConfig> {
     await altPage.goto(url);
 
     // Parse bio and compare to hot words.
-    const followersStr = await altPage.locator("ul.x78zum5.x1q0g3np.xieb3on > li:nth-child(2) span > span").first().getAttribute("title");
+
+    const followersLocator = altPage.locator("section.x98rzlu.xeuugli > div > div:nth-child(3) > div:nth-child(2) > a > span > span").first();
+    const followersStr = await followersLocator.innerText();
 
 
     if (!followersStr) {
