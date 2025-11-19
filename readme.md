@@ -1,7 +1,7 @@
-# FollowInstagramBot
+# FollowAutomationInstagramBot
 
 
-ULimo automation bot meant to follow suggested instagram accounts based on certain parameters.
+Automation bot meant to follow suggested instagram accounts based on certain parameters.
 
 ## Running/Configuring
 
@@ -14,17 +14,21 @@ These are base configuration fields and types that will exist in both the follow
 
 ```ts
 export interface Credentials {
-  // Instagram username, email, phone number
+  // MUST BE A USERNAME
   user: string;
-  // Instagram password
   password: string;
 };
 
 export interface ExecutionConfig {
-  // Maximum amount of cycles of the core process that can be ran per "execute()"
+  // The max amount of total executions that should run before rerun.
   maxRunsPerExecution: number;
-  // Time in minutes that needs to pass before running a process cycle again.
+  // Time that needs to be waited before re executing.
   minutesBetweenRuns: number;
+};
+// Storage location (where you want the cookies and everything else to be stored)
+export interface Storage {
+  cookiePath: string;
+  lastLoginPath: string;
 };
 
 // Base config every automation bot should have.
@@ -32,6 +36,7 @@ export interface ExecutionConfig {
 export interface BotConfig {
   credentials: Credentials;
   scheduler: ExecutionConfig;
+  storage: Storage;
 };
  
 ```
@@ -87,6 +92,10 @@ async function main(): Promise<void> {
         maxRunsPerExecution: 2,
         // Sets how many minutes of wait time there is between core process cycles when the "execute()" method is called
         minutesBetweenRuns: 1
+      },
+      storage: {
+        cookiePath: "./shared/data/cookies.json",
+        lastLoginPath: './shared/data/lastLogged.txt'
       },
       // Minimuim amount of followers a person needs to have in order to be followed by the bot
       minUserFollowerAmount: 3,
@@ -144,6 +153,11 @@ async function main(): Promise<void> {
         // Sets how many minutes of wait time there is between core process cycles when the "execute()" method is called
         minutesBetweenRuns: 1
       },
+     storage: {
+        cookiePath: "./shared/data/cookies.json",
+        lastLoginPath: './shared/data/lastLogged.txt'
+      },
+
       // Sets the maximum amount of unfollows per process
       maxUnfollowAmonut: 2,
       // Sets the mode to determine what the list should do, in this case there is no list but we should still
@@ -161,9 +175,9 @@ main();
 
 ```sh
   # Clone repository
-  git clone https://github.com/ULimoDev/FollowInstagramBot.git
+  git clone https://github.com/NM711/FollowAutomationInstagramBot.git
   # Change directories into the cloned repository
-  cd FollowInstagramBot
+  cd FollowAutomationInstagramBot
   # Create docker volume (This is where cookies and what not will be stored)
   docker volume create followbot_data
   # Build the docker image

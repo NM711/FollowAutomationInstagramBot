@@ -283,21 +283,15 @@ class BaseInstagramBot<T extends BotConfig> {
 
     console.log(`(Info) Completed a total of "${totalRuns}" out of "${this.config.scheduler.maxRunsPerExecution}" cycles!`);
   };
-
   private async saveCookies(ctx: BrowserContext): Promise<void> {
     try {
-      // Create data directory if it doesn't exist
-      if (!fs.existsSync('./data')) {
-        fs.mkdirSync('./data', { recursive: true });
-      }
-
       const cookies = await ctx.cookies();
-      fs.writeFileSync('./data/cookies.json', JSON.stringify(cookies, null, 2));
+      fs.writeFileSync(this.config.storage.cookiePath, JSON.stringify(cookies, null, 2));
       // Store this in the volume, bc if we switch credentials we need to be able to tell who the last user was.
       // Because their cookie might still exist in volume, so we need to know when to remove it.
-      fs.writeFileSync("./data/lastLoggedUser.txt", this.config.credentials.user);
-      console.log('(Info) Cookies saved to ./data/cookies.json');
-      console.log('(Info) Username of account who these cookies pertain to saved to ./data/lastLoggedUser.txt!');
+      fs.writeFileSync(this.config.storage.lastLoginPath, this.config.credentials.user);
+      console.log(`(Info) Cookies saved to ${this.config.storage.cookiePath}`);
+      console.log(`(Info) Username of account who these cookies pertain to saved to ${this.config.storage.lastLoginPath}!`);
     } catch (error) {
       console.error("(Error) Failed to save cookies!");
     }
@@ -311,21 +305,21 @@ class BaseInstagramBot<T extends BotConfig> {
     try {
       // First validate past users.
 
-      if (!fs.existsSync("./data/lastLoggedUser.txt")) {
-        console.error("(Warning) No lastLoggedUser.txt file found. Cannot validate cookies!");
+      if (!fs.existsSync(this.config.storage.lastLoginPath)) {
+        console.error(`(Warning) No ${this.config.storage.lastLoginPath} file found. Cannot validate cookies!`);
         return false;
       };
 
-      const lastUser = fs.readFileSync("./data/lastLoggedUser.txt", "utf-8");
+      const lastUser = fs.readFileSync(this.config.storage.lastLoginPath, "utf-8");
       if (lastUser !== this.config.credentials.user) {
         console.log(`(Warning) Cookie belongs to different user: ${lastUser} vs ${this.config.credentials.user}`);
         return false;
       };
 
-      const cookiesData = fs.readFileSync('./data/cookies.json', 'utf-8');
+      const cookiesData = fs.readFileSync(this.config.storage.cookiePath, 'utf-8');
       const cookies = JSON.parse(cookiesData);
       await ctx.addCookies(cookies);
-      console.log('(Info) Cookies loaded from ./data/cookies.json');
+      console.log(`(Info) Cookies loaded from ${this.config.storage.cookiePath}`);
       return true;
     } catch (error) {
       console.log('(Warning) No cookies file found or invalid cookies');

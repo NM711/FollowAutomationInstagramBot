@@ -11,9 +11,15 @@ export interface ExecutionConfig {
   minutesBetweenRuns: number;
 };
 
+export interface Storage {
+  cookiePath: string;
+  lastLoginPath: string;
+};
+
 // Base config every automation bot should have.
 
 export interface BotConfig {
   credentials: Credentials;
   scheduler: ExecutionConfig;
+  storage: Storage;
 };

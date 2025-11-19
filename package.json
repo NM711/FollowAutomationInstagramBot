@@ -1,15 +1,7 @@
 {
   "name": "followinstagrambot",
   "version": "1.0.0",
-  "description": "ULimo automation bot for followiong suggested accounts on instagram.",
-  "homepage": "https://github.com/ULimoDev/FollowInstagramBot",
-  "bugs": {
-    "url": "https://github.com/ULimoDev/FollowInstagramBot/issues"
-  },
-  "repository": {
-    "type": "git",
-    "url": "git+https://github.com/ULimoDev/FollowInstagramBot.git"
-  },
+  "description": "Automation bot for followiong suggested accounts on instagram.",
   "author": "NM711",
   "type": "module",
   "main": "index.js",
